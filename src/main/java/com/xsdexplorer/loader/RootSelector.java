@@ -1,22 +1,14 @@
 package com.xsdexplorer.loader;
 
-import static org.apache.xerces.impl.xs.SchemaGrammar.isAnyType;
 import static org.apache.xerces.xs.XSConstants.ELEMENT_DECLARATION;
-import static org.apache.xerces.xs.XSConstants.TYPE_DEFINITION;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
-import org.apache.commons.lang3.mutable.MutableInt;
-import org.apache.xerces.impl.xs.XSComplexTypeDecl;
-import org.apache.xerces.impl.xs.XSElementDecl;
 import org.apache.xerces.xs.*;
 
 import com.google.common.graph.Graph;
-import com.google.common.graph.GraphBuilder;
 import com.google.common.graph.Graphs;
 import com.google.common.graph.MutableGraph;
 import com.xsdexplorer.XsdExplorer;
@@ -24,11 +16,8 @@ import com.xsdexplorer.LogView.Kind;
 
 public class RootSelector {
 	private XSModel model;
-    private MutableGraph<XSObject> graph;
-
-    private IdentityHashMap<XSObject, MutableInt> inlineElementCount = new IdentityHashMap<>();
-    
-    private List<XSElementDecl> globals = new ArrayList<>();
+    private boolean recursive;
+    private String rootMessage;
 
 	public RootSelector(XSModel model) {
 		this.model = model;
@@ -37,30 +26,41 @@ public class RootSelector {
 	
 	//select root by element containing maximum number of elements
 	public XSElementDeclaration selectRoot() {
+	    recursive = false;
+	    rootMessage = null;
 		XSNamedMap map = model.getComponents(ELEMENT_DECLARATION);
 		if (map.isEmpty())
 		    return null;
 
-		if (map.size() == 1) {
-			return (XSElementDeclaration) map.item(0);
+		Candidate best = selectBest(new SchemaGraphBuilder(model).build());
+		if (best == null) {
+		    //all elements have no children
+		    best = new Candidate((XSElementDeclaration) map.item(0), 0);
 		}
-		
-        graph = GraphBuilder.directed().allowsSelfLoops(false).build();
-        
-		for (int i=0; i<map.getLength(); ++i) {
-			XSElementDecl el = (XSElementDecl) map.item(i);
-			fillGlobalsElement(el);
-		}
-		
-		XSNamedMap types = model.getComponents(TYPE_DEFINITION);
-        for (int i=0; i<types.getLength(); ++i) {
-            XSTypeDefinition td = (XSTypeDefinition) types.item(i);
-            if (isAnyType(td) || !(td instanceof XSComplexTypeDecl)) 
-                continue;
-            fillGlobalType((XSComplexTypeDecl) td);
-        }
+        SchemaContentGraphBuilder content = new SchemaContentGraphBuilder(model);
+        content.build();
+        recursive = content.isRecursive(best.element);
+        rootMessage = "root detected: "+best.element.getName()+" (contains "+best.elementCount+" child elements, is recursive: "+recursive+")";
+        XsdExplorer.addLogViewMessage(Kind.INFO, rootMessage);
+        return best.element;
+	}
 
-        removeSingleNodes();
+	/** Whether the selected root (or any content reachable from it) is recursive. Valid after selectRoot(). */
+	public boolean isRecursive() {
+	    return recursive;
+	}
+
+	/** Message logged for the selected root, null if none. Valid after selectRoot(). */
+	public String getRootMessage() {
+	    return rootMessage;
+	}
+
+	private record Candidate(XSElementDeclaration element, int elementCount) {}
+
+	//returns top level global element containing maximum number of elements, null if no element has children
+	private Candidate selectBest(SchemaGraphBuilder builder) {
+	    MutableGraph<XSObject> graph = builder.graph();
+        removeSingleNodes(graph);
         System.out.println("Graph with "+graph.nodes().size()+" nodes, "+graph.edges().size()+" edges");
         
         ArrayList<XSObject> topLevel = new ArrayList<>();
@@ -69,7 +69,7 @@ public class RootSelector {
         
         //works faster with transpose graph then transitiveClosuer 
         Graph<XSObject> transpose = Graphs.transpose(graph); //note it is "live" copy, deleting nodes affect it as well
-        for (XSElementDeclaration node : globals) {
+        for (XSElementDeclaration node : builder.globals()) {
             if (!graph.nodes().contains(node)) 
                 continue;
 
@@ -88,142 +88,29 @@ public class RootSelector {
                 graph.removeNode(p);
             }
         }
-        
-        
   
         System.out.println("Topl level nodes: "+topLevel);
-        int maxSum = 0;
-        XSElementDeclaration best = null;
-        for (XSElementDeclaration global : globals) {
+        Candidate best = null;
+        for (XSElementDeclaration global : builder.globals()) {
+            int sum;
             if (topLevel.contains(global)) {
                 Set<XSObject> reachableNodes = Graphs.reachableNodes(origGraph, global);
-                int sum = reachableNodes.stream().mapToInt(this::getElementCount).sum();
-                if (sum > maxSum) {
-                    maxSum = sum;
-                    best = global;
-                }
+                sum = reachableNodes.stream().mapToInt(builder::elementCount).sum();
             }
             else if (!origGraph.nodes().contains(global)) {//ignore el that contained by others
-                int sum = getElementCount(global);
-                if (sum > maxSum) {
-                    maxSum = sum;
-                    best = global;
-                }
+                sum = builder.elementCount(global);
+            }
+            else {
+                continue;
+            }
+            if (sum > (best == null ? 0 : best.elementCount)) {
+                best = new Candidate(global, sum);
             }
         }
-        
-        if (best != null) {
-            //System.out.println("Best element "+best.getName()+" count: "+maxSum);
-            XsdExplorer.addLogViewMessage(Kind.INFO, "root detected: "+best.getName()+" (contains "+maxSum+" child elements)");
-            return best;
-        }
-        
-        //all elements have no children
-        return (XSElementDeclaration) map.item(0);
-	}
-	
-
-	private void removeSingleNodes() {
-	    List<XSObject> all = new ArrayList<>(graph.nodes());
-        for (XSObject o : all) {
-            if (graph.degree(o) == 0)
-                graph.removeNode(o);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-	private List<XSParticle> groupParticles(XSModelGroup group) {
-		return group.getParticles();
+        return best;
 	}
 
-    @SuppressWarnings("unchecked")
-    private List<XSElementDeclaration> getSubstitutionGroup(XSElementDeclaration el) {
-        List<XSElementDeclaration> ret = model.getSubstitutionGroup(el);
-        return ret == null ? Collections.emptyList() : ret;
+	private static void removeSingleNodes(MutableGraph<XSObject> graph) {
+	    graph.nodes().removeIf(n -> graph.degree(n) == 0);
     }
-    
-    private void fillGlobalsElement(XSElementDecl el) {
-        XSTypeDefinition td = el.getTypeDefinition();
-        XSParticle particle = (td instanceof XSComplexTypeDecl t ? t.getParticle() : null);
-        if (particle == null)
-            return; //not containing other elements
-        globals.add(el);
-        if (!td.getAnonymous()) {
-            graph.putEdge(el, td);
-            return;
-        }
-        processType(el, (XSComplexTypeDecl) td);
-    }
-	
-    private void fillGlobalType(XSComplexTypeDecl td) {
-        XSParticle p = td.getParticle();
-        if (p == null)
-            return;
-        processType(td, td);
-    }
-	
-    private void processType(XSObject parent, XSComplexTypeDecl td) {
-        XSParticle p = td.getParticle();
-        XSTypeDefinition baseType = td.getBaseType();
-        XSParticle baseP =  (baseType instanceof XSComplexTypeDecl t ? t.getParticle() : null);
-        if (!isAnyType(baseType) && baseP != null) {
-            graph.putEdge(parent, baseType);
-            if (td.getDerivationMethod() == XSConstants.DERIVATION_RESTRICTION || baseP == p)
-                return; //all deps are in base type
-        }
-        XSModelGroup group = (XSModelGroup) p.getTerm();
-        List<XSParticle> groupParticles = groupParticles(group);
-        for (XSParticle pp : groupParticles) {
-            if (pp != baseP)
-                processTerm(parent, pp.getTerm());
-        }
-    }    
-    
-    private void incInlineElements(XSObject parent) {
-        inlineElementCount.computeIfAbsent(parent, p -> new MutableInt()).increment();
-    }
-    
-    private int getElementCount(XSObject parent) {
-        MutableInt ret = inlineElementCount.get(parent);
-        return ret == null ? 0 : ret.getValue();
-    }
-
-	private void processTerm(XSObject parent, XSTerm term) {
-        if (term.getType() == XSConstants.ELEMENT_DECLARATION) {
-            XSElementDecl el = (XSElementDecl) term;
-            incInlineElements(parent);
-            boolean isGlobalRef = (el.getScope() == XSConstants.SCOPE_GLOBAL);
-            if (isGlobalRef) {
-                if (parent != term)
-                    graph.putEdge(parent, term);
-                for (XSElementDeclaration subst : getSubstitutionGroup(el)) {
-                    if (parent != subst)
-                        graph.putEdge(parent, subst);
-                }
-                return;
-            }
-            XSTypeDefinition td = el.getTypeDefinition();
-            XSParticle particle = (td instanceof XSComplexTypeDecl t ? t.getParticle() : null);
-            if (particle == null)
-                return;
-            if (!td.getAnonymous()) {
-                if (parent != td) {
-                    graph.putEdge(parent, td);
-                }
-                return;
-            }            
-            processType(parent, (XSComplexTypeDecl) td);
-        }
-        else if (term.getType() == XSConstants.MODEL_GROUP) {
-            XSModelGroup group = (XSModelGroup) term;
-            List<XSParticle> groupParticles = groupParticles(group);
-            for (XSParticle p : groupParticles) {
-                processTerm(parent, p.getTerm());
-            }
-            
-        }
-    }
-
-
-	
 }

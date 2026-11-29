@@ -93,6 +93,9 @@ public class XsdTreeView extends Pane  {
         
         Platform.runLater(() -> { //parent is not set yet
             Parent parent = getParent();
+            if (parent == null) { //not attached to a scene graph (e.g. in tests)
+                return;
+            }
             while (parent.getParent() != null) {
                 parent = parent.getParent();
             }

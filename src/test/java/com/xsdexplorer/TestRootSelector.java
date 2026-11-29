@@ -1,6 +1,8 @@
 package com.xsdexplorer;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
 
 import java.io.File;
 import java.net.URI;
@@ -47,6 +49,74 @@ public class TestRootSelector {
 	
 	
 	
+    @Test
+    public void testRecursiveNamedTypeInAnonymous() {
+        runRecursionTest("samples/rec/simpleRec.xsd", "locale", true);
+    }
+
+    @Test
+    public void testRecursiveDirectElementRef() {
+        runRecursionTest("samples/rec/recElement.xsd", "section", true);
+    }
+
+    @Test
+    public void testRecursiveThroughExtension() {
+        runRecursionTest("samples/rec/recExt.xsd", "e1", true);
+    }
+
+    @Test
+    public void testRecursionElsewhereDoesNotCount() {
+        runRecursionTest("samples/rec/recType.xsd", "a", false);
+    }
+
+    @Test
+    public void testSharedElementIsNotRecursion() {
+        runRecursionTest("samples/simple/globalRefs3.xsd", "Person", false);
+    }
+
+    @Test
+    public void testExtensionIsNotRecursion() {
+        XSModel model = loadSchema("samples/complexContent/anonExtension.xsd");
+        RootSelector rs = new RootSelector(model);
+        rs.selectRoot();
+        assertFalse(rs.isRecursive());
+        assertTrue(rs.getRootMessage().endsWith("is recursive: false)"), rs.getRootMessage());
+    }
+
+    @Test
+    public void testRestrictionRemovingRecursionIsNotRecursive() {
+        runRecursionTest("samples/rec/restrictionDropsRec.xsd", "dropped", false);
+    }
+
+    @Test
+    public void testRestrictionKeepingRecursionIsRecursive() {
+        runRecursionTest("samples/rec/restrictionKeepsRec.xsd", "kept", true);
+    }
+
+    @Test
+    public void testMutualRecursionBelowRoot() {
+        runRecursionTest("samples/rec/mutualRec.xsd", "wrapper", true);
+    }
+
+    @Test
+    public void testRepeatedSelectionIsStable() {
+        XSModel model = loadSchema("samples/rec/simpleRec.xsd");
+        RootSelector rs = new RootSelector(model);
+        rs.selectRoot();
+        String first = rs.getRootMessage();
+        rs.selectRoot();
+        assertEquals(rs.getRootMessage(), first);
+    }
+
+    private void runRecursionTest(String file, String expected, boolean recursive) {
+        XSModel model = loadSchema(file);
+        RootSelector rs = new RootSelector(model);
+        XSElementDeclaration el = rs.selectRoot();
+        assertEquals(el.getName(), expected);
+        assertEquals(rs.isRecursive(), recursive);
+        assertTrue(rs.getRootMessage().contains("is recursive: " + recursive), rs.getRootMessage());
+    }
+
 	private void runTest(String file, String expected) {
 		XSModel model = loadSchema(file);
 		RootSelector rs = new RootSelector(model);

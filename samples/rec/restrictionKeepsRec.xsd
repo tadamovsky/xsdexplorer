@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- restriction keeps the recursive child: root "kept" is recursive -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	<xs:complexType name="Base">
+		<xs:sequence>
+			<xs:element name="name" type="xs:string"/>
+			<xs:element name="child" type="Base" minOccurs="0"/>
+		</xs:sequence>
+	</xs:complexType>
+	<xs:complexType name="Kept">
+		<xs:complexContent>
+			<xs:restriction base="Base">
+				<xs:sequence>
+					<xs:element name="name" type="xs:string"/>
+					<xs:element name="child" type="Base"/>
+				</xs:sequence>
+			</xs:restriction>
+		</xs:complexContent>
+	</xs:complexType>
+	<xs:element name="kept" type="Kept"/>
+</xs:schema>
