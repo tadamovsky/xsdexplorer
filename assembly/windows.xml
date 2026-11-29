@@ -7,10 +7,20 @@
 	<componentDescriptors>
 		<componentDescriptor>assembly/common.xml</componentDescriptor>
 	</componentDescriptors>
+	<dependencySets>
+		<!-- JavaFX: only the platform (win) jars, the unclassified ones are empty placeholders -->
+		<dependencySet>
+			<includes>
+				<include>org.openjfx:*:jar:win</include>
+			</includes>
+			<outputDirectory>modules</outputDirectory>
+			<outputFileNameMapping>${artifact.artifactId}-${artifact.classifier}.${artifact.extension}</outputFileNameMapping>
+		</dependencySet>
+	</dependencySets>
 	<fileSets>
-		<!-- Include the custom runtime created by jlink -->
+		<!-- Include the JDK-only runtime created by jlink (see buildPackage profile in pom.xml) -->
 		<fileSet>
-			<directory>${project.basedir}/java-runtime</directory>
+			<directory>${project.build.directory}/java-runtime</directory>
 			<outputDirectory>java-runtime</outputDirectory>
 			<includes>
 				<include>**/*</include>

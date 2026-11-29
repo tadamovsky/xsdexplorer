@@ -13,6 +13,7 @@ module xsdexplorer {
     requires javafx.base;
     requires com.ctc.wstx;
     requires com.google.common;
+    requires org.slf4j;
     requires org.apache.commons.io;
     requires org.apache.httpcomponents.client5.httpclient5;
     requires org.apache.httpcomponents.core5.httpcore5;

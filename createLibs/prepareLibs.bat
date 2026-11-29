@@ -2,9 +2,10 @@
 @setlocal
 REM  this script does the following:
 REM  1. install libraries that are not available in maven central, in local repository (Xerces with xsd 1.1, Xeger)
-REM  2. create stripped JVM for packaging 
 REM 
-REM  7z cli, JDK with javafx and maven must be in system PATH
+REM  (the stripped JVM for packaging is created by Maven, see the buildPackage profile in pom.xml)
+REM
+REM  7z cli, JDK and maven must be in system PATH
 
 cd /D "%~dp0"
 curl -L https://dlcdn.apache.org//xerces/j/binaries/Xerces-J-bin.2.12.2-xml-schema-1.1.zip -o Xerces.zip || goto :error
@@ -31,9 +32,6 @@ call mvn install:install-file -Dfile=xercesimpl-xsd11.jar -DgroupId=org.apache.x
 REM download xeger from https://github.com/agarciadom/xeger/packages/1489962
 call mvn install:install-file -Dfile=xeger-1.0.2.jar -DgroupId=nl.flotsam -DartifactId=xeger -Dversion=1.0.2 -Dpackaging=jar -DgeneratePom=true || goto :error
 
-REM create stripped jvm for packaging
-rd /s /q ..\java-runtime >nul 2>&1 
-jlink --no-header-files --no-man-pages --add-modules java.base,java.prefs,java.xml,javafx.base,javafx.controls,javafx.fxml,javafx.graphics --output ..\java-runtime || goto :error
 goto :EOF
 
 :error

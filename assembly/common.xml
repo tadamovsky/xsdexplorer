@@ -3,6 +3,8 @@
 	<dependencySets>
 		<dependencySet>
 			<excludes>
+				<!-- JavaFX is packaged per platform (see windows.xml); not in the shared set -->
+				<exclude>org.openjfx:*</exclude>
 				<exclude>edu.princeton.cup:java-cup</exclude>
 				<exclude>com.evolvedbinary.thirdparty.org.eclipse.wst.xml:xpath2</exclude>
 				<exclude>dk.brics:*</exclude>
