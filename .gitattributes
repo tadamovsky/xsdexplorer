@@ -1,0 +1,17 @@
+# Normalize line endings: text files are stored with LF in the repository;
+# checkout converts per the user's core.autocrlf / core.eol settings.
+* text=auto
+
+# Windows batch files must keep CRLF on every platform
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Unix shell scripts must keep LF on every platform
+*.sh text eol=lf
+
+# Binary files: never convert
+*.png binary
+*.ico binary
+*.bmp binary
+*.jar binary
+*.zip binary
