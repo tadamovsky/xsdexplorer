@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import org.apache.xerces.xs.XSAttributeUse;
 import org.apache.xerces.xs.XSConstants;
 import org.apache.xerces.xs.XSElementDeclaration;
 import org.apache.xerces.xs.XSModel;
@@ -15,23 +16,27 @@ import org.apache.xerces.xs.XSModelGroupDefinition;
 import org.apache.xerces.xs.XSObject;
 
 import com.xsdexplorer.uihelpers.Utils;
+import com.xsdexplorer.uihelpers.ZoomableScrollPane;
 
-import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
-import javafx.scene.input.KeyCode;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 
 public class XsdTreeView extends Pane  {
     public static final double VSPACE = 18;
     public static final int MAX_DIAGRAM_NODES = 2000;
+    //keepInPlace: a second pass is only needed if the first correction changed the layout (scrollbar toggled);
+    //residuals up to half a pixel are pixel-snapping noise that cannot be corrected, so they count as in place
+    private static final int MAX_KEEP_PASSES = 3;
+    private static final double KEEP_TOLERANCE = 0.5;
     
     //type rect:
     //for single child node:
@@ -50,7 +55,12 @@ public class XsdTreeView extends Pane  {
     private Consumer<Object> onNodeFocused;
     private Consumer<TreeNodeControl> onNodeExpanded;
     private final ObjectProperty<XsdTreeNode> focusedTreeNode = new SimpleObjectProperty<>();
+    private Region activeSelectedRegion;
     private LinkedList<XSObject> navQueue = new LinkedList<>();
+    private LinkedList<XSObject> forwardQueue = new LinkedList<>();
+    private boolean navigatingHistory = false;
+    private final BooleanProperty canNavigateBack = new SimpleBooleanProperty(false);
+    private final BooleanProperty canNavigateForward = new SimpleBooleanProperty(false);
     //lazily-built identity map: a referenced global group's shared XSModelGroup -> its definition
     private Map<XSModelGroup, XSModelGroupDefinition> modelGroupDefs;
     
@@ -91,24 +101,7 @@ public class XsdTreeView extends Pane  {
           
         contextMenu.getItems().addAll(menuItem1, copyXpathItem);
         
-        Platform.runLater(() -> { //parent is not set yet
-            Parent parent = getParent();
-            if (parent == null) { //not attached to a scene graph (e.g. in tests)
-                return;
-            }
-            while (parent.getParent() != null) {
-                parent = parent.getParent();
-            }
-            parent.setOnKeyPressed(e -> {
-                if (e.getCode() == KeyCode.BACK_SPACE) {
-                    e.consume();
-                    if (!navQueue.isEmpty()) {
-                        XSObject term = navQueue.getLast();
-                        setRootTerm(term, model);
-                    }
-                }
-            });
-        });
+
         
     }
     
@@ -119,19 +112,23 @@ public class XsdTreeView extends Pane  {
     public void setRootTerm(XSObject term, XSModel model) {
         if (this.model != model) {
             navQueue.clear();
+            forwardQueue.clear();
             modelGroupDefs = null;
             this.model = model;
         }
-        else if (rootNode != null && term != null) {
-            if (!navQueue.isEmpty() && term == navQueue.getLast())
-                navQueue.removeLast();
-            else if (term != rootNode.getTerm()) {
-                if (navQueue.size() > 30)
-                    navQueue.removeFirst();
-                navQueue.add(rootNode.getTerm());
+        else if (!navigatingHistory && rootNode != null && term != null && term != rootNode.getTerm()) {
+            if (navQueue.size() > 30) {
+                navQueue.removeFirst();
             }
+            navQueue.add(rootNode.getTerm());
+            forwardQueue.clear();
+        }
+        updateHistoryFlags();
+        if (findScrollPane() instanceof ZoomableScrollPane zsp) {
+            zsp.resetContentPosition();
         }
         getChildren().clear();
+        clearSelectedRegion();
         nodeCount = 0;
         if (term != null) {
             rootNode = new XsdTreeNode(term, this);
@@ -142,11 +139,54 @@ public class XsdTreeView extends Pane  {
                 root = rootNode;
             }
             rootNode.getLabel().requestFocus();
+            onNodeFocused(rootNode);
         } else {
             root = rootNode = null;
             focusedTreeNode.set(null);
         }
     }
+
+    public void navigateBack() {
+        if (navQueue.isEmpty() || model == null) {
+            return;
+        }
+        if (rootNode != null) {
+            forwardQueue.addLast(rootNode.getTerm());
+        }
+        XSObject prev = navQueue.removeLast();
+        navigatingHistory = true;
+        try {
+            setRootTerm(prev, model);
+        } finally {
+            navigatingHistory = false;
+            updateHistoryFlags();
+        }
+    }
+
+    public void navigateForward() {
+        if (forwardQueue.isEmpty() || model == null) {
+            return;
+        }
+        if (rootNode != null) {
+            navQueue.addLast(rootNode.getTerm());
+        }
+        XSObject next = forwardQueue.removeLast();
+        navigatingHistory = true;
+        try {
+            setRootTerm(next, model);
+        } finally {
+            navigatingHistory = false;
+            updateHistoryFlags();
+        }
+    }
+
+    private void updateHistoryFlags() {
+        canNavigateBack.set(!navQueue.isEmpty());
+        canNavigateForward.set(!forwardQueue.isEmpty());
+    }
+
+    public BooleanProperty canNavigateBackProperty() { return canNavigateBack; }
+    public BooleanProperty canNavigateForwardProperty() { return canNavigateForward; }
     
     public XSElementDeclaration getRootElementDecl() {
         if (rootNode == null || !rootNode.isElement())
@@ -181,6 +221,7 @@ public class XsdTreeView extends Pane  {
         if (root != null) {
             rootNode.reset();
             getChildren().clear();
+            clearSelectedRegion();
             nodeCount = 0;
             addNode(rootNode);
             focusedTreeNode.set(null);
@@ -362,7 +403,36 @@ public class XsdTreeView extends Pane  {
         return modelGroupDefs.get(g);
     }
     
+    private void setSelectedRegion(Region region) {
+        if (activeSelectedRegion == region) {
+            return;
+        }
+        clearSelectedRegion();
+        activeSelectedRegion = region;
+        if (activeSelectedRegion != null && !activeSelectedRegion.getStyleClass().contains("selected-node")) {
+            activeSelectedRegion.getStyleClass().add("selected-node");
+        }
+    }
+
+    private void clearSelectedRegion() {
+        if (activeSelectedRegion != null) {
+            activeSelectedRegion.getStyleClass().remove("selected-node");
+            activeSelectedRegion = null;
+        }
+    }
+
+    public void onAttributeFocused(XSAttributeUse attr, Region labelRegion) {
+        setSelectedRegion(labelRegion);
+        focusedTreeNode.set(null);
+        if (onNodeFocused != null) {
+            onNodeFocused.accept(attr);
+        }
+    }
+
     public void onNodeFocused(Object node) {
+        if (node instanceof XsdTreeNode xn) {
+            setSelectedRegion(xn.getLabel());
+        }
         focusedTreeNode.set(node instanceof XsdTreeNode xn ? xn : null);
         if (onNodeFocused != null) {
             onNodeFocused.accept(node);
@@ -381,6 +451,71 @@ public class XsdTreeView extends Pane  {
         this.onNodeFocused = onFocusedConsumer;
     }
    
+    /**
+     * Runs an action that changes the diagram layout (expand / collapse) and then scrolls the enclosing
+     * ScrollPane so that the anchor node stays at the same position on screen.
+     */
+    public void keepInPlace(Node anchor, Runnable action) {
+        ScrollPane sp = findScrollPane();
+        if (sp == null || anchor.getScene() == null) {
+            action.run();
+            return;
+        }
+        ZoomableScrollPane zsp = sp instanceof ZoomableScrollPane z ? z : null;
+        if (zsp != null) {
+            zsp.pinContentPosition();
+        }
+        Bounds before = anchor.localToScene(anchor.getLayoutBounds());
+        action.run();
+        sp.applyCss(); //once: new nodes need their CSS applied before they can be measured
+        //Each pass: layout, measure how far the anchor moved, undo it by scrolling (absorbs what the scroll
+        //range allows) and then by top padding (for content that is shorter than the viewport).
+        //A second pass is only needed when the correction itself changed the layout (e.g. a scrollbar
+        //appeared/disappeared and resized the viewport), so stop as soon as the anchor is back in place.
+        for (int pass = 0; pass < MAX_KEEP_PASSES; pass++) {
+            sp.layout();
+            Bounds now = anchor.localToScene(anchor.getLayoutBounds());
+            double dx = now.getMinX() - before.getMinX();
+            double dy = now.getMinY() - before.getMinY();
+            if (Math.abs(dx) <= KEEP_TOLERANCE && Math.abs(dy) <= KEEP_TOLERANCE) {
+                break;
+            }
+            double restY = scrollBy(sp, dx, dy);
+            if (zsp != null && Math.abs(restY) > KEEP_TOLERANCE) {
+                zsp.shiftContentVertically(-restY);
+            }
+        }
+    }
+
+    private ScrollPane findScrollPane() {
+        for (Node n = getParent(); n != null; n = n.getParent()) {
+            if (n instanceof ScrollPane sp) {
+                return sp;
+            }
+        }
+        return null;
+    }
+
+    //scrolls the content so a node that moved by (dx, dy) on screen is moved back;
+    //returns the part of dy that could not be absorbed by scrolling (content not taller than the viewport)
+    private static double scrollBy(ScrollPane sp, double dx, double dy) {
+        Bounds content = sp.getContent().getLayoutBounds();
+        Bounds viewport = sp.getViewportBounds();
+        double rangeX = content.getWidth() - viewport.getWidth();
+        double rangeY = content.getHeight() - viewport.getHeight();
+        if (rangeX > 0 && Math.abs(dx) > KEEP_TOLERANCE) {
+            double offset = sp.getHvalue() * rangeX + dx;
+            sp.setHvalue(Math.max(sp.getHmin(), Math.min(sp.getHmax(), offset / rangeX)));
+        }
+        if (rangeY <= 0) {
+            return dy;
+        }
+        double current = sp.getVvalue() * rangeY;
+        double target = Math.max(0, Math.min(rangeY, current + dy));
+        sp.setVvalue(target / rangeY);
+        return dy - (target - current);
+    }
+
     public void onNodeExpanded(TreeNodeControl node) {
         if (onNodeExpanded != null) {
             onNodeExpanded.accept(node);

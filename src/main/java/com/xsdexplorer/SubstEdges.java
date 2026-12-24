@@ -5,6 +5,7 @@ import java.util.List;
 import javafx.collections.ObservableList;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
@@ -47,6 +48,9 @@ public class SubstEdges {
         MoveTo moveTo3 = new MoveTo(0, 0);
         LineTo l2 = new LineTo(4, 4);
         vLine = new Path(moveTo1, vLineTo, moveTo2, l1, moveTo3, l2);
+        vLine.setStroke(Color.web("#64748B"));
+        vLine.setStrokeWidth(1.15);
+        vLine.setMouseTransparent(true);
         return vLine;
     }
     

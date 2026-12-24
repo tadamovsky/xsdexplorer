@@ -35,12 +35,14 @@ import com.xsdexplorer.settings.SettingsDialog;
 import com.xsdexplorer.settings.VersionUpdateDialog;
 import com.xsdexplorer.tools.flatten.FlattenDialog;
 import com.xsdexplorer.tools.gensample.GenSampleRunner;
+import com.xsdexplorer.ui.DiagramHeaderController;
 import com.xsdexplorer.uihelpers.Utils;
 import com.xsdexplorer.uihelpers.ZoomableScrollPane;
 
 import javafx.application.Application;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableValue;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
@@ -49,9 +51,12 @@ import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -64,6 +69,7 @@ public class XsdExplorer extends Application {
     private XSModel model;
     private BorderPane root;
     private XsdTreeView xsdTreeView;
+    private DiagramHeaderController headerController;
 
     private Preferences prefs = Utils.getPreferences();
     private RecentItems recentItems = new RecentItems(10, prefs);
@@ -98,6 +104,7 @@ public class XsdExplorer extends Application {
         xsdTreeView = new XsdTreeView();
 
         ZoomableScrollPane scrollPane = new ZoomableScrollPane(xsdTreeView);
+        scrollPane.getStyleClass().add("schema-scroll-pane");
         scrollPane.setPadding(new Insets(XsdTreeView.VSPACE, 16, 0, 16));
         scrollPane.fitToHeightProperty().set(true);
         //scrollPane.fitToWidthProperty().set(true);
@@ -120,13 +127,56 @@ public class XsdExplorer extends Application {
         //xsdTreeView.setOnNodeExpandedConsumer(n -> Platform.runLater(() -> scrollPane.centerNodeInScrollPane(n.control())));
         
  
+        BorderPane diagramWorkspace = new BorderPane();
+        diagramWorkspace.setCenter(scrollPane);
+        try {
+            FXMLLoader headerLoader = new FXMLLoader(getClass().getResource("/fxml/DiagramHeaderBar.fxml"));
+            HBox headerBar = headerLoader.load();
+            headerController = headerLoader.getController();
+            headerController.bindWorkspace(xsdTreeView, scrollPane, schemaLoaded);
+            headerController.setOnValidateFiles(files -> files.forEach(this::validateXml));
+            headerController.setOnGenerateSample(() -> new GenSampleRunner().run(model, xsdTreeView.getRootElementDecl()));
+            diagramWorkspace.setTop(headerBar);
+        } catch (IOException ex) {
+            throw new RuntimeException("Failed to load DiagramHeaderBar.fxml", ex);
+        }
+
         root = new BorderPane();
         root.setTop(createMenuBar(xsdTreeView.getOptions(), stage));
-        root.setCenter(scrollPane);
+        root.setCenter(diagramWorkspace);
         root.setBottom(createLogView());
         
         var scene = new Scene(root, 1200, 800);
         scene.getStylesheets().add(getClass().getResource("/styles.css").toExternalForm());
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (headerController != null && e.isShortcutDown() && !e.isAltDown()) {
+                KeyCode code = e.getCode();
+                String text = e.getText();
+                if (code == KeyCode.PLUS || code == KeyCode.ADD || code == KeyCode.EQUALS
+                        || "+".equals(text) || "=".equals(text)) {
+                    headerController.onZoomIn();
+                    e.consume();
+                    return;
+                } else if (code == KeyCode.MINUS || code == KeyCode.SUBTRACT || "-".equals(text)) {
+                    headerController.onZoomOut();
+                    e.consume();
+                    return;
+                } else if (code == KeyCode.DIGIT0 || code == KeyCode.NUMPAD0) {
+                    headerController.onZoomReset();
+                    e.consume();
+                    return;
+                }
+            }
+            if (!(scene.getFocusOwner() instanceof TextInputControl)) {
+                if (e.getCode() == KeyCode.BACK_SPACE) {
+                    xsdTreeView.navigateBack();
+                    e.consume();
+                } else if (e.getCode() == KeyCode.RIGHT && e.isAltDown()) {
+                    xsdTreeView.navigateForward();
+                    e.consume();
+                }
+            }
+        });
         stage.setTitle("Xsd Explorer");
         stage.setScene(scene);
         stage.show();
@@ -402,6 +452,9 @@ public class XsdExplorer extends Application {
                 recentItems.push(files[i].getAbsolutePath());
                 lastFile = files[i];
             }
+            if (headerController != null && lastFile != null) {
+                headerController.setInitialDirectory(lastFile.getParentFile());
+            }
             SchemaLoader schemaLoader = loaderTask.getValue();
             model = schemaLoader.getXSModel();
             pool = schemaLoader.getPool();
@@ -464,4 +517,3 @@ public class XsdExplorer extends Application {
 
 
 }
-

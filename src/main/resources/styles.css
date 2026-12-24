@@ -1,70 +1,400 @@
+/* ==========================================================================
+   1. Global Base & Window Chrome (Standardized Slate & Blue Theme)
+   ========================================================================== */
 .root {
-  -fx-background-color: cornsilk;
+    -fx-font-family: "Segoe UI", "Inter", "System";
+    -fx-font-size: 13.5px;
+    -fx-base: #F8FAFC;
+    -fx-background: #FFFFFF;
+    -fx-background-color: #F8FAFC;
+    -fx-control-inner-background: #FFFFFF;
+    -fx-accent: #2563EB;
+    -fx-focus-color: #2563EB;
+    -fx-faint-focus-color: rgba(37, 99, 235, 0.16);
 }
 
+.menu-bar {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent transparent #E2E8F0 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 2 8 2 8;
+}
+
+.schema-scroll-pane,
+.schema-scroll-pane > .viewport {
+    -fx-background-color: #F8FAFC;
+}
+
+/* ==========================================================================
+   2. XSD Diagram Nodes (Region SVG Shapes, Compositors, Attributes & Types)
+   ========================================================================== */
 .shapeWithShadow {
-	-fx-effect: dropshadow(three-pass-box, gray, 0, 0, 3, 3);
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.10), 4, 0.0, 0, 1);
 }
 
 .optionalShape {
-	-fx-border-style:  segments(3, 3)
+    -fx-border-style: segments(4, 3);
 }
 
 .requiredShape {
-    -fx-border-style: solid
+    -fx-border-style: solid;
 }
 
+/* Default unselected XML Element node: crisp white surface */
 .nodeShape {
-	-fx-background-color: #00ffff;
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #64748B;
+    -fx-border-width: 1.25;
 }
 
+/* Structural compositor hexagons (sequence / choice / all) & wildcards */
+.nodeLabel.node-group > .nodeShape,
+.nodeLabel.node-any > .nodeShape {
+    -fx-background-color: #F1F5F9;
+    -fx-border-color: #64748B;
+}
+
+/* Global Type definition root nodes */
+.nodeLabel.node-type > .nodeShape {
+    -fx-background-color: #FAF5FF;
+    -fx-border-color: #7C3AED;
+}
+
+/* Hover state */
+.nodeLabel:hover > .nodeShape {
+    -fx-background-color: #F0F9FF;
+    -fx-border-color: #0284C7;
+}
 
 .nodeText {
-	-fx-font-weight: bold;
+    -fx-font-weight: bold;
+    -fx-fill: #0F172A;
 }
 
-.nodeLabel:focused > .nodeShape {
-    -fx-background-color: white;
+/* Active / Selected node: crisp blue border with restrained fill (no heavy glow halo) */
+.nodeLabel:focused > .nodeShape,
+.nodeLabel.selected-node > .nodeShape {
+    -fx-background-color: #EFF6FF;
+    -fx-border-color: #2563EB;
+    -fx-border-width: 1.5;
 }
 
+/* Keep offset back card of repeating nodes crisp white so stacked outlines stay distinct */
+.nodeLabel:focused > .nodeShape.repeatingBack,
+.nodeLabel.selected-node > .nodeShape.repeatingBack {
+    -fx-background-color: #FFFFFF;
+}
+
+.nodeLabel:focused .nodeText,
+.nodeLabel.selected-node .nodeText {
+    -fx-fill: #1E3A8A;
+}
+
+/* Cardinality (0..∞) label beneath nodes */
+.occursText {
+    -fx-font-size: 12px;
+    -fx-fill: #475569;
+}
+
+/* Attribute nodes inside TitledPane (constant 1px border prevents layout shifts on select) */
 .attrNodeLabel {
-	-fx-font-weight: bold;
-	-fx-padding: 2 6 2 6;
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #94A3B8;
+    -fx-border-width: 1;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-font-weight: bold;
+    -fx-text-fill: #0F172A;
+    -fx-padding: 2 8 2 8;
 }
 
-.attrNodeLabel:focused {
-    -fx-background-color: white;
+.attrNodeLabel:hover {
+    -fx-background-color: #F0F9FF;
+    -fx-border-color: #0284C7;
 }
 
+.attrNodeLabel:focused,
+.attrNodeLabel.selected-node {
+    -fx-background-color: #EFF6FF;
+    -fx-border-color: #2563EB;
+    -fx-border-width: 1;
+    -fx-text-fill: #1E3A8A;
+}
+
+/* Quiet enclosing ComplexType container card (solid hairline border avoids competing with optional dashes) */
 .TypeRectangle {
-    -fx-background-color: lightyellow;
-    -fx-border-style: segments(10, 15, 15, 15);
+    -fx-background-color: rgba(241, 245, 249, 0.68);
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
 }
 
 .TypeRectangle > Text {
+    -fx-font-size: 12px;
     -fx-font-weight: bold;
-    -fx-fill: gray; 
+    -fx-fill: #64748B;
 }
 
 .annotation {
-    /*-fx-font-weight: lighter;*/
-	-fx-font-size: 0.8em;
-    -fx-fill: gray; 
+    -fx-font-size: 12px;
+    -fx-fill: #64748B;
+}
+
+/* ==========================================================================
+   3. Right Sidebar (GlobalsToolbar: Search, Namespace Tree & Key/Value Table)
+   ========================================================================== */
+.globals-sidebar {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent transparent transparent #CBD5E1;
+    -fx-border-width: 0 0 0 1;
+}
+
+.search-bar-container {
+    -fx-background-color: #F8FAFC;
+    -fx-padding: 6 8 6 8;
+    -fx-border-color: transparent transparent #E2E8F0 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.search-bar-container .text-field {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 5;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 5;
+    -fx-padding: 4 8 4 8;
+}
+
+.search-bar-container .text-field:focused {
+    -fx-border-color: #2563EB;
+}
+
+.tree-view,
+.table-view {
+    -fx-background-color: #FFFFFF;
+    -fx-background-insets: 0;
+}
+
+.table-view {
+    -fx-border-color: #E2E8F0 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.table-view .column-header {
+    -fx-background-color: #F8FAFC;
+    -fx-border-color: transparent #E2E8F0 #E2E8F0 transparent;
+    -fx-padding: 5 8 5 8;
+}
+
+.table-view .column-header .label {
+    -fx-alignment: CENTER_LEFT;
+    -fx-text-fill: #475569;
+    -fx-font-weight: bold;
+}
+
+.prop-empty-cell {
+    -fx-text-fill: #94A3B8;
+}
+
+.table-view .table-cell:first-child {
+    -fx-text-fill: #64748B;
+    -fx-font-weight: bold;
+}
+
+.table-row-cell:selected .table-cell:first-child {
+    -fx-text-fill: white;
+}
+
+/* ==========================================================================
+   4. Bottom Status / Validation LogView (Preserves Existing PNG Icons)
+   ========================================================================== */
+.status-log-view {
+    -fx-background-color: #F8FAFC;
+    -fx-border-color: #CBD5E1 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-font-family: "Cascadia Mono", "Consolas", monospace;
+    -fx-font-size: 12px;
 }
 
 .successIcon {
-	 -fx-graphic: url("success.png");
+    -fx-graphic: url("success.png");
 }
 .warningIcon {
-	 -fx-graphic: url("dialog-warning.png");
+    -fx-graphic: url("dialog-warning.png");
 }
 .errorIcon {
-	 -fx-graphic: url("dialog-error.png");
+    -fx-graphic: url("dialog-error.png");
 }
 .infoIcon {
-	 -fx-graphic: url("dialog-information.png");
+    -fx-graphic: url("dialog-information.png");
 }
 
 .table-row-cell:selected .hyperlink {
     -fx-text-fill: white;
+}
+
+.table-row-cell:selected .prop-key-cell,
+.table-row-cell:selected .prop-empty-cell {
+    -fx-text-fill: white;
+}
+
+/* ==========================================================================
+   5. Diagram Header Toolbar & Breadcrumb Navigation Bar
+   ========================================================================== */
+.diagram-header-bar {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent transparent #E2E8F0 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-min-height: 36px;
+    -fx-pref-height: 36px;
+}
+
+.diagram-header-bar .separator:vertical .line {
+    -fx-border-color: #E2E8F0;
+    -fx-border-insets: 4 0 4 0;
+}
+
+.icon-btn,
+.zoom-readout-btn,
+.action-btn-compact {
+    -fx-background-color: transparent;
+    -fx-background-radius: 5;
+    -fx-border-color: transparent;
+    -fx-border-radius: 5;
+    -fx-border-width: 1;
+    -fx-padding: 3 6 3 6;
+    -fx-cursor: hand;
+    -fx-text-fill: #334155;
+    -fx-font-weight: bold;
+}
+
+.zoom-readout-btn {
+    -fx-min-width: 50px;
+    -fx-alignment: CENTER;
+    -fx-font-size: 12px;
+}
+
+.icon-btn:hover,
+.zoom-readout-btn:hover,
+.action-btn-compact:hover {
+    -fx-background-color: #F1F5F9;
+}
+
+.icon-btn:disabled,
+.action-btn:disabled {
+    -fx-opacity: 0.40;
+}
+
+.toolbar-icon {
+    -fx-fill: transparent;
+    -fx-stroke: #334155;
+    -fx-stroke-width: 1.75;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+    -fx-scale-x: 0.72;
+    -fx-scale-y: 0.72;
+}
+
+.action-btn {
+    -fx-background-color: #F8FAFC;
+    -fx-background-radius: 5;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 5;
+    -fx-border-width: 1;
+    -fx-padding: 3 10 3 10;
+    -fx-text-fill: #1E293B;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.action-btn:hover {
+    -fx-background-color: #F1F5F9;
+    -fx-border-color: #94A3B8;
+}
+
+.action-btn-primary {
+    -fx-background-color: #EFF6FF;
+    -fx-border-color: #BFDBFE;
+    -fx-text-fill: #1D4ED8;
+}
+
+.action-btn-primary:hover {
+    -fx-background-color: #DBEAFE;
+    -fx-border-color: #93C5FD;
+}
+
+.toolbar-icon-primary {
+    -fx-fill: transparent;
+    -fx-stroke: #1D4ED8;
+    -fx-stroke-width: 1.75;
+    -fx-scale-x: 0.72;
+    -fx-scale-y: 0.72;
+}
+
+.breadcrumb-scroll,
+.breadcrumb-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.crumb-btn,
+.crumb-btn-active {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+    -fx-border-color: transparent;
+    -fx-border-radius: 4;
+    -fx-border-width: 1;
+    -fx-padding: 1 5 1 4;
+    -fx-text-fill: #475569;
+    -fx-font-size: 12.5px;
+    -fx-cursor: hand;
+}
+
+.crumb-btn:hover {
+    -fx-background-color: #F1F5F9;
+    -fx-text-fill: #0F172A;
+}
+
+.crumb-btn-active {
+    -fx-background-color: #EFF6FF;
+    -fx-text-fill: #1E3A8A;
+    -fx-font-weight: bold;
+    -fx-cursor: default;
+}
+
+/* Keyboard focus indicator: declared after all :hover rules so hover never masks it */
+.icon-btn:focused,
+.zoom-readout-btn:focused,
+.action-btn-compact:focused,
+.action-btn:focused,
+.action-btn-primary:focused,
+.crumb-btn:focused,
+.crumb-btn-active:focused {
+    -fx-border-color: #2563EB;
+}
+
+.crumb-separator {
+    -fx-text-fill: #94A3B8;
+    -fx-font-size: 14px;
+    -fx-padding: 0 1 1 1;
+}
+
+.crumb-badge {
+    -fx-background-color: #E2E8F0;
+    -fx-background-radius: 3;
+    -fx-padding: 0 4 0 4;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #475569;
+}
+
+.crumb-btn-active .crumb-badge-e {
+    -fx-background-color: #2563EB;
+    -fx-text-fill: #FFFFFF;
+}
+
+.crumb-badge-ct {
+    -fx-background-color: #EDE9FE;
+    -fx-text-fill: #6D28D9;
 }

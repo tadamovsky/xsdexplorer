@@ -20,6 +20,7 @@ module xsdexplorer {
     requires xeger;
 	
 	opens com.xsdexplorer to javafx.fxml;
+	opens com.xsdexplorer.ui to javafx.fxml;
     opens com.xsdexplorer.tools.gensample to javafx.fxml;
 	exports com.xsdexplorer;
 }

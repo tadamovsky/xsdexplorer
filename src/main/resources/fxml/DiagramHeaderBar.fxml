@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.shape.SVGPath?>
+
+<HBox xmlns="http://javafx.com/javafx/17"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.xsdexplorer.ui.DiagramHeaderController"
+      styleClass="diagram-header-bar"
+      alignment="CENTER_LEFT"
+      spacing="6">
+
+    <padding>
+        <Insets top="4" right="10" bottom="4" left="8"/>
+    </padding>
+
+    <!-- 1. Navigation History (Back / Forward) -->
+    <HBox spacing="2" alignment="CENTER_LEFT" styleClass="segmented-group">
+        <Button fx:id="backBtn" onAction="#onNavigateBack" styleClass="icon-btn" disable="true">
+            <tooltip><Tooltip text="Back to previous root definition (Backspace)"/></tooltip>
+            <graphic>
+                <SVGPath content="M15 18l-6-6 6-6" styleClass="toolbar-icon"/>
+            </graphic>
+        </Button>
+        <Button fx:id="forwardBtn" onAction="#onNavigateForward" styleClass="icon-btn" disable="true">
+            <tooltip><Tooltip text="Forward (Alt+Right)"/></tooltip>
+            <graphic>
+                <SVGPath content="M9 18l6-6-6-6" styleClass="toolbar-icon"/>
+            </graphic>
+        </Button>
+    </HBox>
+
+    <Separator orientation="VERTICAL"/>
+
+    <!-- 2. Dynamic Breadcrumb Trail -->
+    <ScrollPane fx:id="breadcrumbScroll"
+                hbarPolicy="NEVER"
+                vbarPolicy="NEVER"
+                fitToHeight="true"
+                focusTraversable="false"
+                styleClass="breadcrumb-scroll"
+                HBox.hgrow="ALWAYS">
+        <HBox fx:id="breadcrumbContainer"
+              alignment="CENTER_LEFT"
+              spacing="2"
+              styleClass="breadcrumb-bar"/>
+    </ScrollPane>
+
+    <Region minWidth="8"/>
+
+    <!-- 3. XML & Schema Actions -->
+    <HBox spacing="6" alignment="CENTER_LEFT">
+        <Button fx:id="validateXmlBtn" onAction="#onValidateXml" styleClass="action-btn, action-btn-primary" disable="true">
+            <tooltip><Tooltip text="Validate XML files against loaded XSD (or drag &amp; drop XML onto canvas)"/></tooltip>
+            <graphic>
+                <SVGPath content="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" styleClass="toolbar-icon-primary"/>
+            </graphic>
+            <text>Validate XML</text>
+        </Button>
+
+        <Button fx:id="sampleXmlBtn" onAction="#onGenerateSample" styleClass="action-btn" disable="true">
+            <tooltip><Tooltip text="Generate sample XML from current root/element"/></tooltip>
+            <text>Sample XML</text>
+        </Button>
+    </HBox>
+
+    <Separator orientation="VERTICAL"/>
+
+    <!-- 4. Viewport Zoom Controls -->
+    <HBox spacing="2" alignment="CENTER_LEFT" styleClass="segmented-group">
+        <Button onAction="#onZoomOut" styleClass="icon-btn">
+            <tooltip><Tooltip text="Zoom Out (Ctrl+-)"/></tooltip>
+            <graphic>
+                <SVGPath content="M5 12h14" styleClass="toolbar-icon"/>
+            </graphic>
+        </Button>
+
+        <Button fx:id="zoomResetBtn" onAction="#onZoomReset" text="100%" styleClass="zoom-readout-btn">
+            <tooltip><Tooltip text="Reset Zoom to 100% (Ctrl+0)"/></tooltip>
+        </Button>
+
+        <Button onAction="#onZoomIn" styleClass="icon-btn">
+            <tooltip><Tooltip text="Zoom In (Ctrl++)"/></tooltip>
+            <graphic>
+                <SVGPath content="M12 5v14M5 12h14" styleClass="toolbar-icon"/>
+            </graphic>
+        </Button>
+
+        <Button onAction="#onZoomFit" text="Fit" styleClass="action-btn-compact">
+            <tooltip><Tooltip text="Fit diagram to viewport"/></tooltip>
+        </Button>
+    </HBox>
+</HBox>

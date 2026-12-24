@@ -26,7 +26,6 @@ import com.xsdexplorer.uihelpers.TreeItemPredicate;
 import javafx.beans.binding.Bindings;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -59,6 +58,8 @@ public class GlobalsToolbar {
 
     public Parent createToolBar() {
         VBox vbox = new VBox();
+        vbox.getStyleClass().add("globals-sidebar");
+        vbox.setPrefWidth(280);
         Node toolBar = createGlobalsTree();
         
         vbox.getChildren().addAll(createTextFilter(), toolBar, treeTableView);
@@ -71,10 +72,11 @@ public class GlobalsToolbar {
     }
 
     private Node createTextFilter() {
-        Label label = new Label("Search: ");
-        HBox hbox = new HBox(5, label, searchField);
+        searchField.setPromptText("Filter elements & types... (Esc to clear)");
+        HBox hbox = new HBox(6, searchField);
+        hbox.getStyleClass().add("search-bar-container");
         hbox.setAlignment(Pos.CENTER_LEFT);
-        HBox.setMargin(searchField, new Insets(2, 0, 2, 0));
+        HBox.setHgrow(searchField, Priority.ALWAYS);
         searchField.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) {
                 searchField.clear();
@@ -246,8 +248,11 @@ public class GlobalsToolbar {
         TableView<Prop> treeTableView = new TableView<>();
         treeTableView.setPrefHeight(220);
         treeTableView.setMaxHeight(Region.USE_PREF_SIZE);
+        treeTableView.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
         TableColumn<Prop, String> treeTableColumn1 = new TableColumn<>("Key");
+        treeTableColumn1.setMinWidth(85);
+        treeTableColumn1.setMaxWidth(115);
         TableColumn<Prop, Object> treeTableColumn2 = new TableColumn<>("Value");
 
         treeTableColumn1.setCellValueFactory(new PropertyValueFactory<>("key"));
@@ -258,6 +263,7 @@ public class GlobalsToolbar {
                 @Override
                 protected void updateItem(Object item, boolean empty) {
                     super.updateItem(item, empty);
+                    getStyleClass().remove("prop-empty-cell");
                     if (empty) {
                         setText(null);
                         setGraphic(null);
@@ -272,7 +278,13 @@ public class GlobalsToolbar {
                             });                            
                         }
                         else {
-                            setText(item == null ? null : item.toString());
+                            String str = item == null ? "" : item.toString();
+                            if (str.isEmpty()) {
+                                setText("—");
+                                getStyleClass().add("prop-empty-cell");
+                            } else {
+                                setText(str);
+                            }
                             setGraphic(null);
                         }
                     }

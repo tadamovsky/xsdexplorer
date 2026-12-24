@@ -33,7 +33,7 @@ import javafx.scene.text.Text;
 
 
 public class XsdTreeNode extends TreeNodeControl {
-    static final double ANNOTATION_WRAP = 140;
+    static final double ANNOTATION_WRAP = 165;
 
     private XSObject term;
     private NodeControl control = new NodeControl();
@@ -238,7 +238,7 @@ public class XsdTreeNode extends TreeNodeControl {
     private void onPlusClicked(MouseEvent event) {
         if (event.getButton() == MouseButton.PRIMARY) {
             event.consume();
-            toggleExpand();
+            getParentLayout().keepInPlace(label, this::toggleExpand);
         }
     }
     
@@ -251,7 +251,9 @@ public class XsdTreeNode extends TreeNodeControl {
     }
 
     public void expandSubtree() {
-        ExpandSubtreeResult result = expandSubtreeToLimit(XsdTreeView.MAX_DIAGRAM_NODES);
+        ExpandSubtreeResult[] holder = new ExpandSubtreeResult[1];
+        getParentLayout().keepInPlace(label, () -> holder[0] = expandSubtreeToLimit(XsdTreeView.MAX_DIAGRAM_NODES));
+        ExpandSubtreeResult result = holder[0];
         XsdExplorer.addLogViewMessage(LogView.Kind.INFO, result.message());
     }
 
@@ -445,7 +447,7 @@ public class XsdTreeNode extends TreeNodeControl {
                 typeRectangle = new TypeRectangle(typeName, typeCount - 1);
                 //must be added before children of this, as they are layered over type rect
                 getParentLayout().getChildren().add(typeRectIndex, typeRectangle);
-                typeRectangle.visibleProperty().bind(firstChild().visibleProperty());
+                typeRectangle.visibleProperty().bind(firstChild().control().visibleProperty());
             }
         }
     }
@@ -544,6 +546,7 @@ public class XsdTreeNode extends TreeNodeControl {
             return;
         }
         Text occLabel = new Text(String.format("%d..%s", minOccurs, maxOccurs > 0 ? String.valueOf(maxOccurs): "\u221E"));
+        occLabel.getStyleClass().add("occursText");
         control.addOccursLabel(occLabel);
     }
     

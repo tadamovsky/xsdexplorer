@@ -11,6 +11,7 @@ import org.apache.xerces.xs.*;
 
 import static org.apache.xerces.xs.XSConstants.ELEMENT_DECLARATION;
 
+import javafx.scene.Cursor;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -39,12 +40,18 @@ public class NodeLabel extends Pane {
     //private static final double SVG_W = 60;
     //private static final double SVG_H = 26.96;
     private static final double PLUS_SIZE = 10;
+    private static final double PLUS_HIT_SIZE = 22;
     private static final double HEIGHT_ADD = 6;
     private double svgAspectX, svgAspectY;
     
     private Text text;
     
     private Group plusMinusControl;
+    private Line plusVerticalLine;
+    private double nodeWidth;
+    private double nodeHeight;
+    private double plusMoveOffset;
+    private boolean isRepeatingNode;
     
     //private Consumer<MenuItem> onRightClickHandler;
     
@@ -54,6 +61,7 @@ public class NodeLabel extends Pane {
     private XsdTreeNode xsdTreeNode;
     
     private static Font font = null;
+    private static Pane fontProbe = null;
     private static class SvgSize {
         final double width;
         final double height;
@@ -76,6 +84,7 @@ public class NodeLabel extends Pane {
         this(node);
         String title = StringUtils.abbreviate(textStr, 30);
         this.text = new Text(StringUtils.rightPad(title, 5, ' '));
+        this.text.getStyleClass().add("nodeText");
         if (textStr.length() > 30) {
             Tooltip tooltip = new Tooltip(textStr);
             tooltip.setShowDelay(Duration.millis(200));
@@ -84,19 +93,34 @@ public class NodeLabel extends Pane {
         setTextFont();
     }
     
+    //The node boxes are sized from the text metrics before the label is attached to the real scene, so the
+    //font has to be resolved from the stylesheet (.root family/size + .nodeText weight) up front. Every text is
+    //resolved the same way, in a probe scene that uses the application stylesheet; the font is never set from
+    //Java, so CSS (re)application later (attach, hover, selection) resolves exactly the same font.
     private void setTextFont() {
+        Pane probeRoot = fontProbe();
+        probeRoot.getChildren().setAll(text);
+        probeRoot.applyCss();
         if (font == null) {
-            text.setStyle("-fx-font-weight: bold;");
-            new Scene(new Group(text));
-            text.applyCss();
             font = text.getFont();
             double svgHeight = text.prefHeight(-1) + HEIGHT_ADD; //26.96
             double svgWidth = svgHeight*1.75;//.226;           //60
             svgSize = new SvgSize(svgWidth, svgHeight);
             //System.out.println("svg width: "+svgWidth+", svgHeight: "+svgHeight);
-        } else {
-            text.setFont(font);
         }
+        probeRoot.getChildren().clear(); //detach so the text can be added to the real label
+    }
+
+    private static Pane fontProbe() {
+        if (fontProbe == null) {
+            fontProbe = new Pane();
+            Scene probe = new Scene(fontProbe);
+            java.net.URL css = NodeLabel.class.getResource("/styles.css");
+            if (css != null) {
+                probe.getStylesheets().add(css.toExternalForm());
+            }
+        }
+        return fontProbe;
     }
     
     static Font getFont() {
@@ -112,6 +136,7 @@ public class NodeLabel extends Pane {
         switch (term.getType()) {
         case ELEMENT_DECLARATION:
             n = new NodeLabel(term.getName(), node);
+            n.getStyleClass().add("node-element");
             n.setElementOptions(node.isGlobalRef(), node.isSimpleContent());
             n.initNode(SVG_ELEMENT, minoccurs, repeating, hasChildren);
             return n;
@@ -125,6 +150,7 @@ public class NodeLabel extends Pane {
             else {
                 n = new NodeLabel(node);
             }
+            n.getStyleClass().add("node-group");
             n.initNode(SVG_MODEL_GROUP, minoccurs, repeating, hasChildren);
             n.addGroupNodeInnerSvg(((XSModelGroup) term).getCompositor());
             return n;
@@ -154,10 +180,12 @@ public class NodeLabel extends Pane {
                 name += "     ";
             }
             n = new NodeLabel(name, node);
+            n.getStyleClass().add("node-any");
             n.initNode(SVG_MODEL_GROUP, minoccurs, repeating, hasChildren);
             return n;
         case XSConstants.TYPE_DEFINITION:
             n = new NodeLabel(term.getName(), node);
+            n.getStyleClass().add("node-type");
             n.initNode(SVG_TYPE_DEF, minoccurs, repeating, hasChildren);
             return n;
         default:
@@ -191,8 +219,8 @@ public class NodeLabel extends Pane {
         double iconAspectY = svgSize.height / hex.prefHeight(-1);
         svg.setScaleX(iconAspectX);
         svg.setScaleY(iconAspectY);
-        svg.setStroke(Color.BLACK);
-        svg.setFill(Color.BLACK);
+        svg.setStroke(Color.web("#334155"));
+        svg.setFill(Color.web("#334155"));
         svg.setStrokeWidth(1);
 
         double w = svg.prefWidth(-1)*iconAspectX;
@@ -203,6 +231,8 @@ public class NodeLabel extends Pane {
         //r.relocate((SVG_W - w)/2, SVG_H/2- h/2);
         //centered within the leading icon area [0, svgSize.width]; for named groups the text starts after it
         Group g = new Group(svg);
+        //purely decorative: must not intercept clicks meant for the expand/collapse target beneath it
+        g.setMouseTransparent(true);
         getChildren().add(g);
         g.relocate((svgSize.width - w)/2, svgSize.height/2- h/2);
 
@@ -226,6 +256,11 @@ public class NodeLabel extends Pane {
             h = svgSize.height;
             plusMove = 1;
         }
+        this.nodeWidth = w;
+        this.nodeHeight = h;
+        this.plusMoveOffset = plusMove;
+        this.isRepeatingNode = repeating;
+
         Region r1 = addSvgMainShape(svgPath, minoccurs, w, h);
         
         if (repeating) {
@@ -234,6 +269,7 @@ public class NodeLabel extends Pane {
             Region r2 = svgInRegion(svgPath, w, h);
             getChildren().add(r2);
             r1.relocate(3, 3);
+            r1.getStyleClass().add("repeatingBack");
             r2.relocate(0, 0);
             r2.getStyleClass().addAll("nodeShape", minoccurs == 0 ? "optionalShape" : "requiredShape");
 
@@ -246,8 +282,15 @@ public class NodeLabel extends Pane {
         }
         if (hasChildren) {
             createPlusMinus();
-            plusMinusControl.relocate(w - plusMove, (h - PLUS_SIZE)/2);
         }
+        updatePrefSize(hasChildren);
+    }
+
+    private void updatePrefSize(boolean hasChildren) {
+        double baseW = isRepeatingNode ? nodeWidth + 3 : nodeWidth;
+        double baseH = isRepeatingNode ? nodeHeight + 3 : nodeHeight;
+        double prefW = hasChildren ? Math.max(baseW, nodeWidth - plusMoveOffset + PLUS_SIZE) : baseW;
+        setPrefSize(prefW, baseH);
     }
     
     private Region addSvgMainShape(SVGPath svg, int minoccurs, double w, double h) {
@@ -276,15 +319,39 @@ public class NodeLabel extends Pane {
     private void createPlusMinus() {
         Group g = new Group();
         g.setFocusTraversable(false);
-        Rectangle r = new Rectangle(10, 10);
+        g.setManaged(false);
+        g.setCursor(Cursor.HAND);
+
+        // Invisible 22x22 click target centered over the compact 10x10 visual box
+        double hitPad = (PLUS_HIT_SIZE - PLUS_SIZE) / 2.0;
+        Rectangle hitArea = new Rectangle(-hitPad, -hitPad, PLUS_HIT_SIZE, PLUS_HIT_SIZE);
+        hitArea.setFill(Color.TRANSPARENT);
+
+        Rectangle r = new Rectangle(PLUS_SIZE, PLUS_SIZE);
+        r.setArcWidth(3);
+        r.setArcHeight(3);
         r.setFill(Color.WHITE);
-        r.setStroke(Color.BLACK);
+        r.setStroke(Color.web("#475569"));
         r.setStrokeWidth(1);
         Line l1 = new Line(2, 5, 8, 5);
         Line l2 = new Line(5, 2, 5, 8);
-        g.getChildren().addAll(r, l1, l2);
+        l1.setStroke(Color.web("#1E293B"));
+        l2.setStroke(Color.web("#1E293B"));
+        plusVerticalLine = l2;
+
+        g.getChildren().addAll(hitArea, r, l1, l2);
         getChildren().add(g);
         plusMinusControl = g;
+        positionPlusMinus();
+    }
+
+    private void positionPlusMinus() {
+        if (plusMinusControl != null) {
+            // Set layoutX/layoutY directly so local (0,0) — the visual 10x10 box — stays anchored
+            // at the exact node border while hitArea extends 6px around it.
+            plusMinusControl.setLayoutX(nodeWidth - plusMoveOffset);
+            plusMinusControl.setLayoutY((nodeHeight - PLUS_SIZE) / 2.0);
+        }
     }
     
     private void addGlobalRefSignIfNeeded() {
@@ -298,6 +365,7 @@ public class NodeLabel extends Pane {
             3.5, 6.0,
             6.0, 6.0,
             });
+        polyline.setStroke(Color.web("#475569"));
         getChildren().add(polyline);
         polyline.getTransforms().add(new Rotate(-90, 0, 0));
         polyline.relocate(0, svgSize.height - 2);
@@ -309,21 +377,23 @@ public class NodeLabel extends Pane {
             simpleC.setContent("M 0 3 H 5 M 0 6 H 5 M 0 9 H 5");
             getChildren().add(simpleC);
             simpleC.setFill(Color.TRANSPARENT);
-            simpleC.setStroke(Color.BLACK);
+            simpleC.setStroke(Color.web("#64748B"));
             simpleC.relocate(0, 0);
         }
     }
     
     public void toggleOpenControl() {
-        Node line = plusMinusControl.getChildren().get(2);
-        line.setVisible(!line.isVisible());
+        if (plusVerticalLine != null) {
+            plusVerticalLine.setVisible(!plusVerticalLine.isVisible());
+        }
     }
     
     public void resetOpenControl(boolean hasChildren) {
         if (hasChildren) {
             if (plusMinusControl != null) {
-                Node line = plusMinusControl.getChildren().get(2);
-                line.setVisible(true);
+                if (plusVerticalLine != null) {
+                    plusVerticalLine.setVisible(true);
+                }
             } 
             else {
                 createPlusMinus();
@@ -332,8 +402,10 @@ public class NodeLabel extends Pane {
             if (plusMinusControl != null) {
                 getChildren().remove(plusMinusControl);
                 plusMinusControl = null;
+                plusVerticalLine = null;
             }
         }
+        updatePrefSize(hasChildren);
     }
 
     public Node getOnClickControl() {

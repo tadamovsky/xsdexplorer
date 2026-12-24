@@ -217,8 +217,7 @@ public class TestExpandSubtree {
         ensureFx();
         onFx(() -> {
             XsdTreeView view = loadTreeOnFx("samples/simple/groups.xsd", "Employee");
-            assertEquals(view.getFocusedTreeNode(), null);
-            view.onNodeFocused(view.getRootNode());
+            //setRootTerm selects the new root node, so it is focused right after load
             assertEquals(view.getFocusedTreeNode(), view.getRootNode());
             view.onNodeFocused(new Object());
             assertEquals(view.getFocusedTreeNode(), null);

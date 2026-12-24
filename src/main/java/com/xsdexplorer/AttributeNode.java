@@ -43,7 +43,7 @@ public class AttributeNode extends TreeNodeControl {
             
             label.focusedProperty().addListener((ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) -> {
                 if (newValue) {
-                    xsdTreeView.onNodeFocused(attr);
+                    xsdTreeView.onAttributeFocused(attr, label);
                 }
             });   
 

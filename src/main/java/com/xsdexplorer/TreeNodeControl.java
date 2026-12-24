@@ -2,6 +2,7 @@ package com.xsdexplorer;
 import java.util.Collections;
 import java.util.List;
 
+import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
@@ -24,11 +25,11 @@ public abstract class TreeNodeControl {
 		return childNodes.size() == 1;
 	}
 
-	final Region firstChild() {
-		return  childNodes.get(0).control();
+	final TreeNodeControl firstChild() {
+		return  childNodes.get(0);
 	}
-	final Region lastChild() {
-		return  childNodes.get(childNodes.size() - 1).control();
+	final TreeNodeControl lastChild() {
+		return  childNodes.get(childNodes.size() - 1);
 	}
 	//final Stream<Node> nodeStream() {
 	//	return childNodes().stream().map(n -> n.control());
@@ -55,8 +56,16 @@ public abstract class TreeNodeControl {
 	final boolean isVisible() {
 		return control().isVisible();
 	}
+	//Bounds in parent WITHOUT visual effects (drop shadows / selection glow).
+	//Node.getBoundsInParent() of a Parent unions its children's effect-inflated bounds, which would
+	//shift connector edges whenever a shadow/glow extends past the label box.
 	final Bounds getBoundsInParent() {
-		return control().getBoundsInParent();
+		Region c = control();
+		Bounds lb = c.getLayoutBounds();
+		return new BoundingBox(
+				c.getLayoutX() + c.getTranslateX() + lb.getMinX(),
+				c.getLayoutY() + c.getTranslateY() + lb.getMinY(),
+				lb.getWidth(), lb.getHeight());
 	}
 	
 	final void autosize() {

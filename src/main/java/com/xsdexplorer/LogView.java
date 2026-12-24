@@ -60,7 +60,8 @@ public class LogView {
     
     public Parent createLogView() {
         listView = new ListView<>();
-        listView.setPrefHeight(80);
+        listView.getStyleClass().add("status-log-view");
+        listView.setPrefHeight(58);
         listView.setCellFactory(tv ->  {
             ListCell<Record> cell = new ListCell<>() {
                 final ContextMenu contextMenu = createContextMenu();

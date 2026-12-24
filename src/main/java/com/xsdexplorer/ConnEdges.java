@@ -9,13 +9,14 @@ import javafx.scene.shape.Line;
 
 public class ConnEdges {
     public static final double EDGE_LEN = 15;
+    private static final Color EDGE_STROKE = Color.web("#64748B");
     private Line hLine;
     private Line vLine;
     private Line[] childHLines;
     
     public ConnEdges(XsdTreeNode n) {
         ObservableList<Node> children = n.getParentLayout().getChildren();
-        BooleanProperty visibleProperty = n.firstChild().visibleProperty();        
+        BooleanProperty visibleProperty = n.firstChild().control().visibleProperty();
         
         hLine = confLine(n.isOptional(), visibleProperty, children);
         
@@ -34,9 +35,12 @@ public class ConnEdges {
     
     private static Line confLine(boolean dashed, BooleanProperty visibleProperty, ObservableList<Node> children) {
         Line l = new Line();
-        l.setStroke(Color.BLACK);
+        l.setStroke(EDGE_STROKE);
+        l.setStrokeWidth(1.15);
+        //decorative: must not intercept clicks on the expand/collapse target next to the node
+        l.setMouseTransparent(true);
         if (dashed) {
-            l.getStrokeDashArray().addAll(2d, 4d);
+            l.getStrokeDashArray().addAll(3d, 3d);
         }
         l.visibleProperty().bind(visibleProperty);
         children.add(l);
